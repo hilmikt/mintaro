@@ -1,7 +1,7 @@
 ﻿export const runtime = "nodejs";
 
 import { Buffer } from "node:buffer";
-import { Web3Storage, File as W3File } from "web3.storage";
+import type { Web3Storage as Web3StorageType, File as W3FileType } from "web3.storage";
 
 type Role = "client" | "freelancer";
 type Provider = "web3" | "lighthouse";
@@ -55,30 +55,42 @@ function buildProfileJson(input: ProfileInput) {
   return JSON.stringify(payload, null, 2);
 }
 
-function buildProfileW3File(input: ProfileInput) {
+async function getWeb3Storage() {
+  const { Web3Storage, File } = await import("web3.storage");
+  return { Web3Storage, File } as {
+    Web3Storage: typeof Web3StorageType;
+    File: typeof W3FileType;
+  };
+}
+
+async function buildProfileW3File(input: ProfileInput): Promise<W3FileType> {
+  const { File } = await getWeb3Storage();
   const json = buildProfileJson(input);
-  return new W3File([json], `profile-${input.address}.json`, {
+  return new File([json], `profile-${input.address}.json`, {
     type: "application/json",
   });
 }
 
-function buildImageW3File(
+async function buildImageW3File(
   image: NonNullable<ProfileInput["image"]>,
   address: string
-) {
+): Promise<W3FileType> {
+  const { File } = await getWeb3Storage();
   const base64 = image.dataUrl.split(",")[1] || "";
   const buffer = Buffer.from(base64, "base64");
-  return new W3File([buffer], image.fileName || `profile-${address}.png`, {
+  return new File([buffer], image.fileName || `profile-${address}.png`, {
     type: image.mimeType || "image/png",
   });
 }
 
 async function uploadToWeb3Storage(payload: ProfileInput) {
   const token = ensureWeb3Token();
+  const { Web3Storage } = await getWeb3Storage();
 
-  const files: W3File[] = [buildProfileW3File(payload)];
+  const profileFile = await buildProfileW3File(payload);
+  const files: W3FileType[] = [profileFile];
   if (payload.image?.dataUrl) {
-    files.push(buildImageW3File(payload.image, payload.address));
+    files.push(await buildImageW3File(payload.image, payload.address));
   }
 
   const client = new Web3Storage({ token });
