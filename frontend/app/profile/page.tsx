@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useAccount } from "wagmi";
+import Navbar from "../../components/Navbar";
 import { useWeb3ModalReady } from "../AppProviders";
 import {
   fetchProfileFromCid,
   persistProfileCid,
   readStoredCid,
   type ProfileFetchResponse,
+  type StorageProvider,
 } from "../../lib/profileClient";
 
 interface ProfileFormState {
@@ -57,7 +59,10 @@ export default function ProfilePage() {
       return;
     }
 
-    const storedCid = readStoredCid(address);
+    const storedRef = readStoredCid(address);
+    const storedCid = storedRef?.cid;
+    const storedProvider = storedRef?.provider;
+
     if (!storedCid) {
       setForm((current) => ({ ...emptyState, role: current.role }));
       setCid(null);
@@ -66,9 +71,10 @@ export default function ProfilePage() {
     }
 
     setLoadingExisting(true);
-    fetchProfileFromCid(address, storedCid)
+    fetchProfileFromCid(address, storedCid, storedProvider)
       .then((data: ProfileFetchResponse) => {
         setCid(data.cid);
+        persistProfileCid(address, data.cid, data.provider);
         setForm({
           name: data.profile.name ?? "",
           bio: data.profile.bio ?? "",
@@ -164,9 +170,12 @@ export default function ProfilePage() {
         throw new Error(message || "Failed to store profile");
       }
 
-      const { cid: newCid } = (await response.json()) as { cid: string };
+      const { cid: newCid, provider: usedProvider } = (await response.json()) as {
+        cid: string;
+        provider?: StorageProvider;
+      };
       setCid(newCid);
-      persistProfileCid(address, newCid);
+      persistProfileCid(address, newCid, usedProvider);
       setStatusMessage("Profile saved and pinned to Filecoin ??");
     } catch (err) {
       const message =
@@ -180,31 +189,39 @@ export default function ProfilePage() {
 
   if (!isWeb3ModalReady) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-5xl items-center justify-center px-4 py-12 text-neutral-400">
-        Preparing wallet connection...
-      </main>
+      <div className="min-h-dvh bg-neutral-950 text-neutral-100">
+        <Navbar />
+        <main className="mx-auto flex min-h-dvh max-w-5xl items-center justify-center px-4 py-12 text-neutral-400">
+          Preparing wallet connection...
+        </main>
+      </div>
     );
   }
 
   if (!isConnected || !address) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-3xl flex-col items-center justify-center gap-4 px-4 text-center text-neutral-300">
-        <h1 className="text-3xl font-semibold text-neutral-100">Create your Mintaro profile</h1>
-        <p className="max-w-xl text-sm text-neutral-400">
-          Connect your wallet to start building a profile for the Mintaro marketplace. Your details are stored on Filecoin so you can carry them across clients and gigs.
-        </p>
-        <Link
-          href="/"
-          className="rounded-xl border border-neutral-700 px-4 py-2 text-sm text-neutral-200 transition hover:border-neutral-500"
-        >
-          Go back and connect wallet
-        </Link>
-      </main>
+      <div className="min-h-dvh bg-neutral-950 text-neutral-100">
+        <Navbar />
+        <main className="mx-auto flex min-h-dvh max-w-3xl flex-col items-center justify-center gap-4 px-4 text-center text-neutral-300">
+          <h1 className="text-3xl font-semibold text-neutral-100">Create your Mintaro profile</h1>
+          <p className="max-w-xl text-sm text-neutral-400">
+            Connect your wallet to start building a profile for the Mintaro marketplace. Your details are stored on Filecoin so you can carry them across clients and gigs.
+          </p>
+          <Link
+            href="/"
+            className="rounded-xl border border-neutral-700 px-4 py-2 text-sm text-neutral-200 transition hover:border-neutral-500"
+          >
+            Go back and connect wallet
+          </Link>
+        </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto min-h-dvh max-w-5xl px-4 py-12 text-neutral-100">
+    <div className="min-h-dvh bg-neutral-950 text-neutral-100">
+      <Navbar />
+      <main className="mx-auto min-h-dvh max-w-5xl px-4 py-12 text-neutral-100">
       <header className="mb-10 space-y-3">
         <h1 className="text-3xl font-semibold">Profile</h1>
         <p className="max-w-2xl text-sm text-neutral-400">
@@ -413,5 +430,6 @@ export default function ProfilePage() {
         </aside>
       </section>
     </main>
+  </div>
   );
 }

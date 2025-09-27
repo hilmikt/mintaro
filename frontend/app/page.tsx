@@ -9,8 +9,10 @@ import Navbar from "../components/Navbar";
 import { useWeb3ModalReady } from "./AppProviders";
 import {
   fetchProfileFromCid,
+  persistProfileCid,
   readStoredCid,
   type ProfileFetchResponse,
+  type StorageProvider,
 } from "../lib/profileClient";
 
 
@@ -135,7 +137,10 @@ function ProfileSummary() {
       return;
     }
 
-    const storedCid = readStoredCid(address);
+    const storedRef = readStoredCid(address);
+    const storedCid = storedRef?.cid;
+    const storedProvider = storedRef?.provider;
+
     if (!storedCid) {
       setProfile(null);
       setError(null);
@@ -144,9 +149,10 @@ function ProfileSummary() {
     }
 
     setLoading(true);
-    fetchProfileFromCid(address, storedCid)
+    fetchProfileFromCid(address, storedCid, storedProvider)
       .then((data) => {
         setProfile(data);
+        persistProfileCid(address, data.cid, data.provider);
         setError(null);
       })
       .catch(() => {
