@@ -1,7 +1,7 @@
 ﻿export const runtime = "nodejs";
 
 import { Buffer } from "node:buffer";
-import type { Web3Storage as Web3StorageType, File as W3FileType } from "web3.storage";
+type Web3Module = typeof import("web3.storage");
 
 type Role = "client" | "freelancer";
 type Provider = "web3" | "lighthouse";
@@ -55,15 +55,11 @@ function buildProfileJson(input: ProfileInput) {
   return JSON.stringify(payload, null, 2);
 }
 
-async function getWeb3Storage() {
-  const { Web3Storage, File } = await import("web3.storage");
-  return { Web3Storage, File } as {
-    Web3Storage: typeof Web3StorageType;
-    File: typeof W3FileType;
-  };
+async function getWeb3Storage(): Promise<Web3Module> {
+  return await import("web3.storage");
 }
 
-async function buildProfileW3File(input: ProfileInput): Promise<W3FileType> {
+async function buildProfileW3File(input: ProfileInput): Promise<File> {
   const { File } = await getWeb3Storage();
   const json = buildProfileJson(input);
   return new File([json], `profile-${input.address}.json`, {
@@ -74,7 +70,7 @@ async function buildProfileW3File(input: ProfileInput): Promise<W3FileType> {
 async function buildImageW3File(
   image: NonNullable<ProfileInput["image"]>,
   address: string
-): Promise<W3FileType> {
+): Promise<File> {
   const { File } = await getWeb3Storage();
   const base64 = image.dataUrl.split(",")[1] || "";
   const buffer = Buffer.from(base64, "base64");
@@ -88,7 +84,7 @@ async function uploadToWeb3Storage(payload: ProfileInput) {
   const { Web3Storage } = await getWeb3Storage();
 
   const profileFile = await buildProfileW3File(payload);
-  const files: W3FileType[] = [profileFile];
+  const files: File[] = [profileFile];
   if (payload.image?.dataUrl) {
     files.push(await buildImageW3File(payload.image, payload.address));
   }
