@@ -1,6 +1,6 @@
 import { defaultWagmiConfig } from "@web3modal/wagmi/react";
 import type { Chain } from "viem";
-import { polygon } from "wagmi/chains";
+import { filecoinCalibration, polygon } from "wagmi/chains";
 
 const projectIdEnv =
   process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID ??
@@ -13,7 +13,8 @@ if (!projectIdEnv) {
 }
 
 export const projectId = projectIdEnv;
-export const chains = [polygon] as const satisfies readonly [Chain, ...Chain[]];
+export const chains =
+  [filecoinCalibration, polygon] as const satisfies readonly [Chain, ...Chain[]];
 
 export const wagmiConfig = defaultWagmiConfig({
   chains,

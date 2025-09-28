@@ -13,6 +13,26 @@ export default function Navbar() {
         <Link href="/" className="text-lg font-semibold text-neutral-100 transition-colors duration-300">
           Mintaro
         </Link>
+        <div className="hidden items-center gap-6 text-sm text-neutral-300 md:flex">
+          <Link
+            href="/jobs"
+            className="transition hover:text-neutral-100"
+          >
+            Find a job
+          </Link>
+          <Link
+            href="/gigs"
+            className="transition hover:text-neutral-100"
+          >
+            Find gigs
+          </Link>
+          <a
+            href="/profile"
+            className="transition hover:text-neutral-100"
+          >
+            Profile
+          </a>
+        </div>
         <div className="flex items-center gap-3">
           <button
             type="button"

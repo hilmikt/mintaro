@@ -246,17 +246,17 @@ function ValueOverview() {
         "Clear milestones, no vague promises",
         "Dispute pause and optional arbiter for safety",
       ],
-      cta: { label: "Post a job", href: "/app" },
+      cta: { label: "Post a job", href: "/profile" },
     },
     {
       tag: "For freelancers",
       title: "Get paid on time, every time",
       bullets: [
-        "Milestones auto‑release once delivered",
-        "On‑chain reputation you can carry anywhere",
+        "Milestones auto-release once delivered",
+        "On-chain reputation you can carry anywhere",
         "No platform holds — instant ownership of work",
       ],
-      cta: { label: "Find gigs", href: "/app" },
+      cta: { label: "Find gigs", href: "/gigs" },
     },
   ];
   return (
