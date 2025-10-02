@@ -1,4 +1,4 @@
-type Job @entity {
+type Job @entity(immutable: false) {
   id: ID!
   client: Bytes!
   freelancer: Bytes!
@@ -6,7 +6,7 @@ type Job @entity {
   status: String!
 }
 
-type Rating @entity {
+type Rating @entity(immutable: true) {
   id: ID!
   from: Bytes!
   to: Bytes!

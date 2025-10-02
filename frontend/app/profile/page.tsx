@@ -176,7 +176,7 @@ export default function ProfilePage() {
       };
       setCid(newCid);
       persistProfileCid(address, newCid, usedProvider);
-      setStatusMessage("Profile saved and pinned to Filecoin ??");
+      setStatusMessage("Profile saved and pinned to Filecoin");
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Unable to save profile";

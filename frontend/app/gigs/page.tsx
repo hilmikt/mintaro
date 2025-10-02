@@ -1,10 +1,10 @@
-import Navbar from "../../components/Navbar";
+ï»¿import Navbar from "../../components/Navbar";
 import { fetchJobs } from "../../lib/graphClient";
 import { formatEther } from "viem";
 
 function shorten(address: string) {
   if (!address) return "-";
-  return `${address.slice(0, 6)}…${address.slice(-4)}`;
+  return `${address.slice(0, 6)}â€¦${address.slice(-4)}`;
 }
 
 function formatAmount(amount: string) {
@@ -72,7 +72,7 @@ function JobsSection({
 }
 
 export const metadata = {
-  title: "Find Gigs • Mintaro",
+  title: "Find Gigs â€¢ Mintaro",
 };
 
 export default async function GigsPage() {

@@ -1,10 +1,10 @@
-import Navbar from "../../components/Navbar";
+Ôªøimport Navbar from "../../components/Navbar";
 import { fetchJobs, fetchRatings } from "../../lib/graphClient";
 import { formatEther } from "viem";
 
 function shorten(address: string) {
   if (!address) return "-";
-  return `${address.slice(0, 6)}Ö${address.slice(-4)}`;
+  return `${address.slice(0, 6)}‚Ä¶${address.slice(-4)}`;
 }
 
 function formatAmount(amount: string) {
@@ -58,7 +58,7 @@ function buildLeaderboard(ratings: Awaited<ReturnType<typeof fetchRatings>>): Fr
 }
 
 export const metadata = {
-  title: "Find a Job ï Mintaro",
+  title: "Find a Job ‚Ä¢ Mintaro",
 };
 
 export default async function JobsPage() {
@@ -101,11 +101,11 @@ export default async function JobsPage() {
                   <header className="flex items-center justify-between text-sm text-neutral-400">
                     <span className="font-semibold text-neutral-200">{shorten(entry.address)}</span>
                     <span className="text-xs text-emerald-300">
-                      {entry.average.toFixed(2)} / 5 ∑ {entry.count} review{entry.count === 1 ? "" : "s"}
+                      {entry.average.toFixed(2)} / 5 ¬∑ {entry.count} review{entry.count === 1 ? "" : "s"}
                     </span>
                   </header>
                   {entry.latestComment ? (
-                    <p className="mt-3 line-clamp-3 text-sm text-neutral-300">ì{entry.latestComment}î</p>
+                    <p className="mt-3 line-clamp-3 text-sm text-neutral-300">‚Äú{entry.latestComment}‚Äù</p>
                   ) : null}
                   {entry.lastFrom ? (
                     <p className="mt-2 text-xs text-neutral-500">Reviewed by {shorten(entry.lastFrom)}</p>
@@ -119,7 +119,7 @@ export default async function JobsPage() {
         <section className="space-y-4">
           <div>
             <h2 className="text-2xl font-semibold text-neutral-100">Recent reviews</h2>
-            <p className="text-sm text-neutral-400">Straight from the chain ó the latest reputation updates.</p>
+            <p className="text-sm text-neutral-400">Straight from the chain ‚Äî the latest reputation updates.</p>
           </div>
           {recentRatings.length === 0 ? (
             <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 px-4 py-6 text-sm text-neutral-400">
@@ -139,7 +139,7 @@ export default async function JobsPage() {
                       Score {rating.score}/5
                     </span>
                   </div>
-                  {rating.comment ? <p className="mt-2 text-neutral-200">ì{rating.comment}î</p> : null}
+                  {rating.comment ? <p className="mt-2 text-neutral-200">‚Äú{rating.comment}‚Äù</p> : null}
                 </article>
               ))}
             </div>

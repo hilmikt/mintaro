@@ -1,0 +1,66 @@
+﻿[
+  {
+    "address": "0x1111111111111111111111111111111111111111",
+    "cid": "bafybeiexampleclient1",
+    "provider": "lighthouse",
+    "profile": {
+      "address": "0x1111111111111111111111111111111111111111",
+      "name": "Acme Labs",
+      "bio": "Building next-gen analytics. Hiring product-focused independents.",
+      "role": "client",
+      "skills": [],
+      "requirements": ["Next.js", "UI/UX", "Subgraph"],
+      "website": "https://acme.example",
+      "imageFileName": null,
+      "updatedAt": "2025-09-01T12:00:00.000Z"
+    }
+  },
+  {
+    "address": "0x2222222222222222222222222222222222222222",
+    "cid": "bafybeiexampleclient2",
+    "provider": "web3",
+    "profile": {
+      "address": "0x2222222222222222222222222222222222222222",
+      "name": "Orbit Finance",
+      "bio": "DeFi tools for on-chain treasuries. Looking for frontend help.",
+      "role": "client",
+      "skills": [],
+      "requirements": ["React", "wagmi", "Ethers"],
+      "website": "https://orbit.example",
+      "imageFileName": null,
+      "updatedAt": "2025-09-05T15:30:00.000Z"
+    }
+  },
+  {
+    "address": "0x3333333333333333333333333333333333333333",
+    "cid": "bafybeiexamplefreelancer1",
+    "provider": "lighthouse",
+    "profile": {
+      "address": "0x3333333333333333333333333333333333333333",
+      "name": "Yusuf Adeyemi",
+      "bio": "Product designer turning complex flows into calm UI.",
+      "role": "freelancer",
+      "skills": ["Figma", "Design systems", "Prototyping"],
+      "requirements": [],
+      "website": "https://yusuf.example",
+      "imageFileName": null,
+      "updatedAt": "2025-09-07T09:10:00.000Z"
+    }
+  },
+  {
+    "address": "0x4444444444444444444444444444444444444444",
+    "cid": "bafybeiexamplefreelancer2",
+    "provider": "web3",
+    "profile": {
+      "address": "0x4444444444444444444444444444444444444444",
+      "name": "Aria Patel",
+      "bio": "Full-stack engineer shipping dApps with subgraphs and Filecoin.",
+      "role": "freelancer",
+      "skills": ["Next.js", "The Graph", "Filecoin"],
+      "requirements": [],
+      "website": "https://aria.example",
+      "imageFileName": null,
+      "updatedAt": "2025-09-09T18:45:00.000Z"
+    }
+  }
+]
