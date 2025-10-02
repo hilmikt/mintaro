@@ -16,6 +16,14 @@ NEXT_PUBLIC_PROFILE_STORAGE_PROVIDER=web3
 
 # The Graph subgraph endpoint (Polygon Amoy deployment)
 NEXT_PUBLIC_SUBGRAPH_URL=https://api.studio.thegraph.com/query/YOUR_SUBGRAPH_ID
+
+# If your endpoint requires auth, set ONE of the following:
+# 1) Full Authorization header value (recommended when your gateway expects it)
+# NEXT_PUBLIC_SUBGRAPH_AUTHORIZATION=Bearer YOUR_TOKEN
+# 2) Just the bearer token; the client will prefix with "Bearer "
+# NEXT_PUBLIC_SUBGRAPH_BEARER_TOKEN=YOUR_TOKEN
+# 3) The Graph Studio query key (client sends as x-api-key)
+# NEXT_PUBLIC_SUBGRAPH_API_KEY=your_graph_studio_query_key
 ```
 
 The profile API supports both web3.storage and Lighthouse (Filecoin). If `NEXT_PUBLIC_PROFILE_STORAGE_PROVIDER` is not set and no `WEB3_STORAGE_TOKEN` is present, it will fall back to Lighthouse when `LIGHTHOUSE_API_KEY` is configured. Each wallet keeps its returned CID locally so the profile can be rehydrated on reconnect without a centralized database.

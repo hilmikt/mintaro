@@ -1,6 +1,19 @@
 const SUBGRAPH_URL =
   process.env.NEXT_PUBLIC_SUBGRAPH_URL ?? process.env.SUBGRAPH_URL ?? "";
 
+// Optional auth for protected subgraphs. Supports either a full Authorization
+// header value (e.g. "Bearer <token>") or separate bearer/api-key values.
+const SUBGRAPH_AUTHORIZATION =
+  process.env.NEXT_PUBLIC_SUBGRAPH_AUTHORIZATION ??
+  process.env.SUBGRAPH_AUTHORIZATION;
+const SUBGRAPH_BEARER_TOKEN =
+  process.env.NEXT_PUBLIC_SUBGRAPH_BEARER_TOKEN ??
+  process.env.SUBGRAPH_BEARER_TOKEN;
+const SUBGRAPH_API_KEY =
+  process.env.NEXT_PUBLIC_SUBGRAPH_API_KEY ??
+  process.env.SUBGRAPH_API_KEY ??
+  process.env.THE_GRAPH_API_KEY;
+
 async function graphRequest<T>(query: string, variables?: Record<string, any>) {
   if (!SUBGRAPH_URL) {
     throw new Error(
@@ -8,9 +21,24 @@ async function graphRequest<T>(query: string, variables?: Record<string, any>) {
     );
   }
 
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (SUBGRAPH_AUTHORIZATION) {
+    headers["Authorization"] = SUBGRAPH_AUTHORIZATION;
+  } else if (SUBGRAPH_BEARER_TOKEN) {
+    headers["Authorization"] = `Bearer ${SUBGRAPH_BEARER_TOKEN}`;
+  }
+  if (SUBGRAPH_API_KEY) {
+    // The Graph Studio supports x-api-key for query keys
+    headers["x-api-key"] = SUBGRAPH_API_KEY;
+    // Many gateways also accept Authorization: Bearer <key>
+    if (!headers["Authorization"]) {
+      headers["Authorization"] = `Bearer ${SUBGRAPH_API_KEY}`;
+    }
+  }
+
   const response = await fetch(SUBGRAPH_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ query, variables }),
     // Ensure fresh data when users land on the page
     next: { revalidate: 30 },
