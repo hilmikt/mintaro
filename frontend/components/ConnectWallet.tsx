@@ -6,30 +6,50 @@ import { useWeb3ModalReady } from "../app/AppProviders";
 
 type ConnectWalletProps = {
   showProfileButton?: boolean;
+  connectLabel?: string;
+  connectVariant?: "solid" | "outline";
+  showConnectedState?: boolean;
 };
 
-function WalletControls({ showProfileButton }: ConnectWalletProps) {
+function WalletControls({
+  showProfileButton,
+  connectLabel = "Connect",
+  connectVariant = "solid",
+  showConnectedState = true,
+}: ConnectWalletProps) {
   const { address, isConnected } = useAccount();
   const { disconnect } = useDisconnect();
   const { open } = useWeb3Modal();
 
+  const baseButton = "inline-flex items-center justify-center rounded-xl px-5 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400";
+  const variantClasses =
+    connectVariant === "outline"
+      ? "border border-emerald-400/60 bg-neutral-950/60 text-emerald-200 hover:border-emerald-300 hover:text-emerald-100"
+      : "bg-gradient-to-r from-emerald-500 to-cyan-400 text-neutral-950 hover:from-emerald-400 hover:to-cyan-300";
+
+  const renderConnectButton = (label: string) => (
+    <button
+      type="button"
+      onClick={() => open()}
+      className={`${baseButton} ${variantClasses}`}
+    >
+      {label}
+    </button>
+  );
+
   if (!isConnected) {
-    return (
-      <button
-        type="button"
-        onClick={() => open()}
-        className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-500"
-      >
-        Connect
-      </button>
-    );
+    return renderConnectButton(connectLabel);
+  }
+
+  if (!showConnectedState) {
+    return renderConnectButton("Wallet connected");
   }
 
   const truncatedAddress = address ? `${address.slice(0, 6)}...${address.slice(-4)}` : "Wallet";
 
   return (
     <div className="flex items-center gap-2">
-      <span className="rounded bg-neutral-800 px-3 py-1 text-xs text-white">
+      <span className="rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-1 text-xs text-neutral-200">
         {truncatedAddress}
       </span>
       {showProfileButton ? (
@@ -43,7 +63,7 @@ function WalletControls({ showProfileButton }: ConnectWalletProps) {
       <button
         type="button"
         onClick={() => disconnect()}
-        className="rounded-xl border border-neutral-700 px-3 py-1 text-xs font-semibold text-neutral-200 transition hover:border-neutral-500"
+        className="rounded-xl border border-neutral-800 px-3 py-1 text-xs font-semibold text-neutral-300 transition hover:border-neutral-600 hover:text-neutral-100"
       >
         Disconnect
       </button>
@@ -51,16 +71,28 @@ function WalletControls({ showProfileButton }: ConnectWalletProps) {
   );
 }
 
-export default function ConnectWallet({ showProfileButton = true }: ConnectWalletProps) {
+export default function ConnectWallet({
+  showProfileButton = true,
+  connectLabel,
+  connectVariant,
+  showConnectedState,
+}: ConnectWalletProps) {
   const isReady = useWeb3ModalReady();
 
   if (!isReady) {
     return (
-      <span className="inline-flex h-9 w-24 items-center justify-center rounded-xl border border-neutral-800 bg-neutral-900 text-xs text-neutral-500">
+      <span className="inline-flex h-9 min-w-[96px] items-center justify-center rounded-xl border border-neutral-800 bg-neutral-900 text-xs text-neutral-500">
         Loading...
       </span>
     );
   }
 
-  return <WalletControls showProfileButton={showProfileButton} />;
+  return (
+    <WalletControls
+      showProfileButton={showProfileButton}
+      connectLabel={connectLabel}
+      connectVariant={connectVariant}
+      showConnectedState={showConnectedState}
+    />
+  );
 }
