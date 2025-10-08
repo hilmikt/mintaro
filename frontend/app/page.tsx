@@ -10,7 +10,7 @@ const fadeUp = {
   show: (i = 0) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: 0.05 * i, duration: 0.5, ease: "easeOut" },
+    transition: { delay: 0.03 * i, duration: 0.35, ease: "easeOut" },
   }),
 };
 
@@ -19,7 +19,7 @@ const scaleIn = {
   show: (i = 0) => ({
     opacity: 1,
     scale: 1,
-    transition: { delay: 0.06 * i, duration: 0.45, ease: "easeOut" },
+    transition: { delay: 0.04 * i, duration: 0.33, ease: "easeOut" },
   }),
 };
 
@@ -50,7 +50,7 @@ function Hero() {
   return (
     <section id="hero" className="relative isolate mx-auto flex max-w-7xl flex-col gap-16 px-4 pb-24 pt-28 lg:flex-row lg:items-center">
       <motion.div initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.6 }} className="flex-1">
-        <motion.p variants={fadeUp as any} className="text-sm font-semibold uppercase tracking-[0.3em] text-emerald-300/80">
+        <motion.p variants={fadeUp as any} className="text-sm font-semibold uppercase tracking-[0.3em] text-emerald-400">
           Web3 talent, without the trust gaps
         </motion.p>
         <motion.h1
@@ -66,13 +66,13 @@ function Hero() {
         <motion.div variants={fadeUp as any} custom={3} className="mt-10 flex flex-wrap items-center gap-4">
           <Link
             href="/jobs"
-            className="rounded-xl bg-emerald-500 px-6 py-3 text-sm font-semibold text-neutral-950 transition hover:bg-emerald-400"
+            className="btn-primary inline-flex items-center justify-center rounded-xl px-6 py-3 text-sm font-semibold text-white shadow-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
           >
             Find Work
           </Link>
           <Link
             href="/gigs"
-            className="rounded-xl border border-neutral-700 px-6 py-3 text-sm font-semibold text-neutral-100 transition hover:border-neutral-500"
+            className="rounded-xl border border-neutral-700 px-6 py-3 text-sm font-semibold text-neutral-100 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] hover:border-emerald-500/60 hover:text-neutral-50"
           >
             Find Talent
           </Link>
@@ -108,19 +108,19 @@ function Hero() {
                 <span>Escrow 2,000 USDC</span>
               </div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-neutral-800">
-                <div className="h-full w-2/3 animate-[progress_3s_ease-out_infinite] bg-gradient-to-r from-emerald-400 to-cyan-400" />
+                <div className="progress-fill h-full w-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-cyan-400" />
               </div>
             </div>
             <div className="grid gap-3 rounded-2xl border border-neutral-800 bg-neutral-950/60 p-4">
               <div className="flex items-center gap-3">
-                <ShieldMiniIcon className="h-5 w-5 text-emerald-300" />
+                <ShieldMiniIcon className="h-5 w-5 text-emerald-400" />
                 <div>
                   <div className="text-sm font-semibold text-neutral-100">Automated escrow</div>
                   <div className="text-xs text-neutral-400">Funds only release once deliverables are pinned.</div>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <FileMiniIcon className="h-5 w-5 text-emerald-300" />
+                <FileMiniIcon className="h-5 w-5 text-emerald-400" />
                 <div>
                   <div className="text-sm font-semibold text-neutral-100">Pinned deliverables</div>
                   <div className="text-xs text-neutral-400">IPFS proofs and dispute trails baked in.</div>
@@ -129,9 +129,6 @@ function Hero() {
             </div>
           </div>
           <div className="pointer-events-none absolute -right-16 bottom-12 h-48 w-48 rounded-full bg-emerald-500/20 blur-3xl" />
-          <style>{`
-            @keyframes progress {0%{width:14%} 60%{width:72%} 100%{width:14%}}
-          `}</style>
         </div>
       </motion.div>
     </section>
@@ -203,7 +200,7 @@ function ExploreCategories() {
             custom={idx}
             className="flex h-full flex-col gap-4 rounded-2xl border border-neutral-800 bg-neutral-900/40 p-5 transition hover:border-emerald-500/60 hover:bg-neutral-900/80"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-300">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400">
               <category.Icon className="h-6 w-6" />
             </div>
             <div>
@@ -263,7 +260,7 @@ function HowItWorks() {
             className="relative overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-900/40 p-6"
           >
             <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-300">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400">
                 <step.Icon className="h-6 w-6" />
               </div>
               <div>
@@ -335,14 +332,14 @@ function WhyMintaro() {
             custom={idx}
             className="flex h-full flex-col gap-4 rounded-2xl border border-neutral-800 bg-neutral-900/40 p-6"
           >
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-300">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-400">
               <reason.Icon className="h-6 w-6" />
             </div>
             <div>
               <h3 className="text-lg font-semibold text-neutral-100">{reason.title}</h3>
               <p className="mt-2 text-sm text-neutral-300">{reason.copy}</p>
             </div>
-            <div className="mt-auto flex items-center gap-2 text-xs font-semibold text-emerald-300">
+            <div className="mt-auto flex items-center gap-2 text-xs font-semibold text-emerald-400">
               <CheckIcon className="h-4 w-4" />
               Decentralized & trusted
             </div>
@@ -356,11 +353,11 @@ function WhyMintaro() {
 function CallToAction() {
   return (
     <section className="mx-auto max-w-6xl px-4 pb-24">
-      <div className="relative overflow-hidden rounded-3xl border border-neutral-800 bg-gradient-to-br from-neutral-900 via-neutral-950 to-neutral-900 px-8 py-12 text-center shadow-[0_0_80px_rgba(16,185,129,0.15)]">
-        <motion.h3 initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5 }} className="text-2xl font-semibold text-neutral-50">
+      <div className="cta-surface relative overflow-hidden rounded-3xl border px-8 py-12 text-center shadow-[0_0_80px_rgba(16,185,129,0.15)]">
+        <motion.h3 initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5 }} className="cta-heading text-2xl font-semibold">
           Discover talent, deliver work, and build trust across borders
         </motion.h3>
-        <motion.p initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1, duration: 0.5 }} className="mx-auto mt-4 max-w-2xl text-neutral-300">
+        <motion.p initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1, duration: 0.5 }} className="cta-copy mx-auto mt-4 max-w-2xl text-base">
           Login or register with your wallet in seconds. Mintaro guides both clients and talent from negotiation to payout in one streamlined flow.
         </motion.p>
         <motion.div initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.2, duration: 0.5 }} className="mt-8 flex justify-center">

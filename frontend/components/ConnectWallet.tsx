@@ -21,11 +21,12 @@ function WalletControls({
   const { disconnect } = useDisconnect();
   const { open } = useWeb3Modal();
 
-  const baseButton = "inline-flex items-center justify-center rounded-xl px-5 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400";
+  const baseButton =
+    "inline-flex items-center justify-center rounded-xl px-5 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]";
   const variantClasses =
     connectVariant === "outline"
-      ? "border border-emerald-400/60 bg-neutral-950/60 text-emerald-200 hover:border-emerald-300 hover:text-emerald-100"
-      : "bg-gradient-to-r from-emerald-500 to-cyan-400 text-neutral-950 hover:from-emerald-400 hover:to-cyan-300";
+      ? "border border-emerald-500 bg-transparent text-emerald-500 hover:bg-emerald-500/10"
+      : "bg-emerald-500 text-white shadow-sm hover:bg-emerald-600";
 
   const renderConnectButton = (label: string) => (
     <button
@@ -55,7 +56,7 @@ function WalletControls({
       {showProfileButton ? (
         <Link
           href="/profile"
-          className="rounded-xl bg-emerald-600 px-3 py-1 text-xs font-semibold text-neutral-50 transition hover:bg-emerald-500"
+          className="rounded-xl bg-emerald-500 px-3 py-1 text-xs font-semibold text-white transition hover:bg-emerald-600"
         >
           Profile
         </Link>

@@ -18,7 +18,7 @@ export default function Navbar() {
   return (
     <nav className="sticky top-0 z-40 border-b border-neutral-900/80 bg-neutral-950/85 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
-        <Link href="/" className="text-lg font-semibold text-neutral-100 transition hover:text-emerald-300">
+        <Link href="/" className="text-lg font-semibold text-neutral-100 transition hover:text-emerald-400">
           Mintaro
         </Link>
         <div className="hidden items-center gap-6 text-sm text-neutral-300 md:flex">
@@ -36,7 +36,7 @@ export default function Navbar() {
             aria-label={isLight ? "Switch to dark mode" : "Switch to light mode"}
             title={isLight ? "Switch to dark mode" : "Switch to light mode"}
           >
-            {isLight ? "☀" : "☾"}
+            {isLight ? "☀️" : "🌙"}
           </button>
           <ConnectWallet showProfileButton={false} connectLabel="Login/Register" connectVariant="outline" />
         </div>
