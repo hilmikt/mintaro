@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import Link from "next/link";
 import ConnectWallet from "./ConnectWallet";
 import { useTheme } from "../app/AppProviders";
@@ -38,9 +38,10 @@ export default function Navbar() {
           >
             {isLight ? "☀️" : "🌙"}
           </button>
-          <ConnectWallet showProfileButton={false} connectLabel="Login/Register" connectVariant="outline" />
+          <ConnectWallet connectLabel="Login / Register" connectVariant="outline" />
         </div>
       </div>
     </nav>
   );
 }
+
