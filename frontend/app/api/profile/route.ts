@@ -99,6 +99,58 @@ function ensureW3sToken(): string {
   return token;
 }
 
+/** ------------------ Naming Helpers ------------------ **/
+async function getNextProfileFileName(role: string | undefined) {
+  const normalizedRole = (role || "").toLowerCase();
+  const baseName = normalizedRole.includes("client") ? "client" : "freelancer";
+  let nextIndex = 1;
+  const key = process.env.LIGHTHOUSE_API_KEY;
+
+  // Profiles are versioned by marketplace role so file groups stay readable in dashboards.
+  if (key) {
+    try {
+      const response = await fetch("https://api.lighthouse.storage/api/v0/user/files", {
+        method: "GET",
+        headers: { Authorization: `Bearer ${key}` },
+      });
+      if (response.ok) {
+        const payload = await response.json();
+        const items: Array<{ fileName?: string }> = Array.isArray(payload?.data)
+          ? payload.data
+          : Array.isArray(payload?.fileList)
+            ? payload.fileList
+            : Array.isArray(payload)
+              ? payload
+              : [];
+        // Detect the highest numeric suffix for the role-specific files so the next upload increments sequentially.
+        const indices = items
+          .map((item) => item?.fileName || "")
+          .filter((name) => typeof name === "string" && name.startsWith(`${baseName}_`))
+          .map((name) => {
+            const withoutPrefix = name.slice(baseName.length + 1);
+            const numericPart = withoutPrefix.split(".")[0];
+            const parsed = parseInt(numericPart, 10);
+            return Number.isFinite(parsed) ? parsed : NaN;
+          })
+          .filter((value) => Number.isFinite(value));
+        if (indices.length > 0) {
+          nextIndex = Math.max(...(indices as number[])) + 1;
+        }
+      } else {
+        console.warn("Lighthouse file listing failed:", response.status, response.statusText);
+      }
+    } catch (error) {
+      console.warn("Lighthouse file listing error:", error);
+    }
+  } else {
+    console.warn("Lighthouse API key missing; defaulting profile index to 1");
+  }
+
+  const fileName = `${baseName}_${nextIndex}.json`;
+  // Works with both storage providers because the same deterministic fileName is reused regardless of backend target.
+  return { baseName, index: nextIndex, fileName };
+}
+
 /** ------------------ Storage: Lighthouse ------------------ **/
 async function uploadImageToLighthouse(image: NonNullable<ProfileImageIn>) {
   const { base64, mime } = parseDataUrl(image.dataUrl);
@@ -119,9 +171,9 @@ async function uploadImageToLighthouse(image: NonNullable<ProfileImageIn>) {
   return cid;
 }
 
-async function uploadJsonToLighthouse(json: string, address: string) {
+async function uploadJsonToLighthouse(json: string, fileName: string) {
   const form = new FormData();
-  form.append("file", new Blob([json], { type: "application/json" }), `profile-${address}.json`);
+  form.append("file", new Blob([json], { type: "application/json" }), fileName);
   const res = await fetch(LIGHTHOUSE_UPLOAD_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${ensureLighthouseKey()}` },
@@ -135,13 +187,13 @@ async function uploadJsonToLighthouse(json: string, address: string) {
 }
 
 /** ------------------ Storage: Web3.Storage ------------------ **/
-async function uploadToWeb3Storage(payload: ProfileInput) {
+async function uploadToWeb3Storage(payload: ProfileInput, profileFileName: string) {
   const { Web3Storage, File } = await import("web3.storage");
   const client = new Web3Storage({ token: ensureW3sToken() });
 
   const files: File[] = [];
   const json = buildProfileJson(payload, undefined);
-  files.push(new File([json], `profile-${payload.address}.json`, { type: "application/json" }));
+  files.push(new File([json], profileFileName, { type: "application/json" }));
 
   if (payload.image?.dataUrl) {
     const { base64, mime } = parseDataUrl(payload.image.dataUrl);
@@ -177,20 +229,23 @@ export async function POST(req: Request) {
       if (!okType) return jsonError("Unsupported image type. Use PNG, JPG, or WEBP.", 415);
     }
 
+    // Version profile metadata filenames by role so uploads stay organized per marketplace segment.
+    const { fileName } = await getNextProfileFileName(payload.role);
+
     if (provider === "lighthouse") {
       let imageCid: string | undefined;
       if (payload.image?.dataUrl) {
         imageCid = await uploadImageToLighthouse(payload.image);
       }
       const json = buildProfileJson(payload, imageCid);
-      const { address } = payload;
-      const cid = await uploadJsonToLighthouse(json, address);
-      return NextResponse.json({ cid, provider: "lighthouse" });
+      const cid = await uploadJsonToLighthouse(json, fileName);
+      // Returning fileName keeps Lighthouse and Web3.Storage consumers aligned.
+      return NextResponse.json({ cid, fileName, provider: "lighthouse" });
     }
 
     // provider === "web3"
-    const { cid } = await uploadToWeb3Storage(payload);
-    return NextResponse.json({ cid, provider: "web3" });
+    const { cid } = await uploadToWeb3Storage(payload, fileName);
+    return NextResponse.json({ cid, fileName, provider: "web3" });
   } catch (err: any) {
     return jsonError(err?.message || "Unexpected error", 500);
   }
