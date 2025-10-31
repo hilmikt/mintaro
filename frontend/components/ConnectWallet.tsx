@@ -11,6 +11,8 @@ type ConnectWalletProps = {
   connectVariant?: "solid" | "outline";
   className?: string;
   showProfileLink?: boolean;
+  showProfileButton?: boolean;
+  showConnectedState?: boolean;
   onConnectClick?: () => void;
 };
 
@@ -28,6 +30,8 @@ export default function ConnectWallet({
   connectVariant = "solid",
   className = "",
   showProfileLink = true,
+  showProfileButton,
+  showConnectedState = true,
   onConnectClick,
 }: ConnectWalletProps) {
   const wrapperClass = className ? `relative ${className}` : "relative";
@@ -46,6 +50,7 @@ export default function ConnectWallet({
   const [menuOpen, setMenuOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const shouldShowProfileLink = showProfileButton ?? showProfileLink;
 
   useEffect(() => {
     if (!isConnected) {
@@ -101,7 +106,7 @@ export default function ConnectWallet({
     );
   }
 
-  if (!isConnected) {
+  if (!isConnected || !showConnectedState) {
     const baseButton =
       "inline-flex h-10 items-center justify-center rounded-xl px-5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-500";
     const variantClasses =
@@ -153,7 +158,7 @@ export default function ConnectWallet({
               : "border-white/10 bg-zinc-900/95 text-neutral-100"
           }`}
         >
-          {showProfileLink ? (
+          {shouldShowProfileLink ? (
             <Link
               href="/profile"
               role="menuitem"
@@ -169,7 +174,7 @@ export default function ConnectWallet({
             </Link>
           ) : null}
           <div
-            className={`${showProfileLink ? "mt-2" : ""} select-text rounded-lg border px-3 py-2 text-xs font-semibold tracking-wide ${
+            className={`${shouldShowProfileLink ? "mt-2" : ""} select-text rounded-lg border px-3 py-2 text-xs font-semibold tracking-wide ${
               isLightTheme
                 ? "border-black/10 bg-neutral-100 text-neutral-700"
                 : "border-white/5 bg-black/20 text-neutral-300"
