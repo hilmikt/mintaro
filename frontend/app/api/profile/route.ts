@@ -1,4 +1,4 @@
-/* frontend/app/api/profile/route.ts */
+ï»¿/* frontend/app/api/profile/route.ts */
 import { NextResponse } from "next/server";
 
 /** ------------------ Types ------------------ **/
@@ -203,7 +203,7 @@ export async function GET(req: Request) {
     const cid = url.searchParams.get("cid");
     const address = url.searchParams.get("address");
 
-    if (!cid && !address) return jsonError("Provide ?cid=… or ?address=…", 422);
+    if (!cid && !address) return jsonError("Provide ?cid=... or ?address=...", 422);
 
     // Gateways and base candidates
     const gateways = provider === "lighthouse" ? LIGHTHOUSE_GATEWAYS : W3S_GATEWAYS;
