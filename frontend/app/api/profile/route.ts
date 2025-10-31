@@ -1,259 +1,259 @@
-ï»¿export const runtime = "nodejs";
+/* frontend/app/api/profile/route.ts */
+import { NextResponse } from "next/server";
 
-import { Buffer } from "node:buffer";
-type Web3Module = typeof import("web3.storage");
+/** ------------------ Types ------------------ **/
+type ProfileImageIn = {
+  dataUrl: string;       // data:image/png;base64,...
+  fileName?: string;     // suggested name
+  mimeType?: string;     // e.g. image/png
+} | null;
 
-type Role = "client" | "freelancer";
-type Provider = "web3" | "lighthouse";
-
-interface ProfileInput {
+type ProfileInput = {
   address: string;
-  role: Role;
   name: string;
   bio: string;
-  skills: string[];
-  requirements: string[];
+  role: string;
+  skills: string;
+  requirements: string;
   website?: string;
-  image?: {
-    dataUrl: string; // data URL like "data:image/png;base64,...."
-    fileName: string;
-    mimeType: string;
-  };
+  image: ProfileImageIn;
+};
+
+type ProfileJson = {
+  address: string;
+  name: string;
+  bio: string;
+  role: string;
+  skills: string;
+  requirements: string;
+  website?: string | null;
+  imageFileName?: string | null;  // used by Web3.Storage directory layout
+  imageCid?: string | null;       // used by Lighthouse separate file upload
+  updatedAt: string;
+};
+
+/** ------------------ Config ------------------ **/
+const LIGHTHOUSE_UPLOAD_URL = "https://upload.lighthouse.storage/api/v0/add";
+const LIGHTHOUSE_GATEWAYS = [
+  "https://gateway.lighthouse.storage/ipfs",
+  "https://cloudflare-ipfs.com/ipfs",
+  "https://ipfs.io/ipfs",
+];
+
+const W3S_GATEWAYS = [
+  "https://w3s.link/ipfs",
+  "https://dweb.link/ipfs",
+  "https://cloudflare-ipfs.com/ipfs",
+];
+
+function jsonError(message: string, status = 400) {
+  return NextResponse.json({ error: message }, { status });
 }
 
-const MISSING_WEB3_TOKEN =
-  "WEB3_STORAGE_TOKEN environment variable is required to save profiles to Web3.Storage.";
-const MISSING_LIGHTHOUSE_KEY =
-  "LIGHTHOUSE_API_KEY environment variable is required to save profiles to Lighthouse.";
-const MISSING_ANY_PROVIDER =
-  "Configure storage: set either WEB3_STORAGE_TOKEN (web3.storage) or LIGHTHOUSE_API_KEY (Lighthouse).";
-
-function ensureWeb3Token() {
-  const token = process.env.WEB3_STORAGE_TOKEN;
-  if (!token) throw new Error(MISSING_WEB3_TOKEN);
-  return token;
+function getProviderFromQueryOrEnv(url: URL) {
+  const q = url.searchParams.get("provider")?.toLowerCase();
+  if (q === "web3" || q === "web3.storage" || q === "w3s") return "web3";
+  if (q === "lighthouse") return "lighthouse";
+  // env fallback
+  const envPref = (process.env.NEXT_PUBLIC_PROFILE_STORAGE_PROVIDER || "").toLowerCase();
+  if (envPref.includes("web3")) return "web3";
+  if (envPref.includes("lighthouse")) return "lighthouse";
+  // if tokens suggest a default
+  if (process.env.WEB3_STORAGE_TOKEN) return "web3";
+  if (process.env.LIGHTHOUSE_API_KEY) return "lighthouse";
+  return "web3"; // safe default in dev
 }
 
-function ensureLighthouseKey() {
-  const key = process.env.LIGHTHOUSE_API_KEY;
-  if (!key) throw new Error(MISSING_LIGHTHOUSE_KEY);
-  return key;
-}
-
-function buildProfileJson(input: ProfileInput) {
-  const payload = {
+/** ------------------ Helpers ------------------ **/
+function buildProfileJson(input: ProfileInput, imageCid?: string): string {
+  const payload: ProfileJson = {
     address: input.address,
     name: input.name,
     bio: input.bio,
     role: input.role,
     skills: input.skills,
     requirements: input.requirements,
-    website: input.website,
+    website: input.website || null,
     imageFileName: input.image?.fileName ?? null,
+    imageCid: imageCid ?? null,
     updatedAt: new Date().toISOString(),
   };
   return JSON.stringify(payload, null, 2);
 }
 
-async function getWeb3Storage(): Promise<Web3Module> {
-  return await import("web3.storage");
+function parseDataUrl(dataUrl: string) {
+  const [meta, b64] = dataUrl.split(",");
+  const mimeMatch = /^data:([^;]+);base64$/.exec(meta || "");
+  return { mime: mimeMatch?.[1] || "", base64: b64 || "" };
 }
 
-async function buildProfileW3File(input: ProfileInput): Promise<File> {
-  const { File } = await getWeb3Storage();
-  const json = buildProfileJson(input);
-  return new File([json], `profile-${input.address}.json`, {
-    type: "application/json",
+function ensureLighthouseKey(): string {
+  const key = process.env.LIGHTHOUSE_API_KEY;
+  if (!key) throw new Error("Missing LIGHTHOUSE_API_KEY");
+  return key;
+}
+
+function ensureW3sToken(): string {
+  const token = process.env.WEB3_STORAGE_TOKEN;
+  if (!token) throw new Error("Missing WEB3_STORAGE_TOKEN");
+  return token;
+}
+
+/** ------------------ Storage: Lighthouse ------------------ **/
+async function uploadImageToLighthouse(image: NonNullable<ProfileImageIn>) {
+  const { base64, mime } = parseDataUrl(image.dataUrl);
+  const blob = new Blob([Buffer.from(base64, "base64")], { type: image.mimeType || mime || "application/octet-stream" });
+
+  const form = new FormData();
+  form.append("file", blob, image.fileName || "profile.png");
+
+  const res = await fetch(LIGHTHOUSE_UPLOAD_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ensureLighthouseKey()}` },
+    body: form,
   });
+  if (!res.ok) throw new Error(`Lighthouse image upload failed: ${await res.text()}`);
+  const out = await res.json() as any;
+  const cid: string | undefined = out?.data?.Hash || out?.Hash;
+  if (!cid) throw new Error("Lighthouse did not return an image CID");
+  return cid;
 }
 
-async function buildImageW3File(
-  image: NonNullable<ProfileInput["image"]>,
-  address: string
-): Promise<File> {
-  const { File } = await getWeb3Storage();
-  const base64 = image.dataUrl.split(",")[1] || "";
-  const buffer = Buffer.from(base64, "base64");
-  return new File([buffer], image.fileName || `profile-${address}.png`, {
-    type: image.mimeType || "image/png",
+async function uploadJsonToLighthouse(json: string, address: string) {
+  const form = new FormData();
+  form.append("file", new Blob([json], { type: "application/json" }), `profile-${address}.json`);
+  const res = await fetch(LIGHTHOUSE_UPLOAD_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${ensureLighthouseKey()}` },
+    body: form,
   });
+  if (!res.ok) throw new Error(`Lighthouse JSON upload failed: ${await res.text()}`);
+  const out = await res.json() as any;
+  const cid: string | undefined = out?.data?.Hash || out?.Hash;
+  if (!cid) throw new Error("Lighthouse did not return a CID");
+  return cid;
 }
 
+/** ------------------ Storage: Web3.Storage ------------------ **/
 async function uploadToWeb3Storage(payload: ProfileInput) {
-  const token = ensureWeb3Token();
-  const { Web3Storage } = await getWeb3Storage();
+  const { Web3Storage, File } = await import("web3.storage");
+  const client = new Web3Storage({ token: ensureW3sToken() });
 
-  const profileFile = await buildProfileW3File(payload);
-  const files: File[] = [profileFile];
+  const files: File[] = [];
+  const json = buildProfileJson(payload, undefined);
+  files.push(new File([json], `profile-${payload.address}.json`, { type: "application/json" }));
+
   if (payload.image?.dataUrl) {
-    files.push(await buildImageW3File(payload.image, payload.address));
+    const { base64, mime } = parseDataUrl(payload.image.dataUrl);
+    files.push(
+      new File([Buffer.from(base64, "base64")], payload.image.fileName || `profile-${payload.address}.png`, {
+        type: payload.image.mimeType || mime || "application/octet-stream",
+      })
+    );
   }
 
-  const client = new Web3Storage({ token });
-  const cid = await client.put(files, {
-    wrapWithDirectory: true,
-    name: `mintaro-profile-${payload.address}`,
-  });
-
+  const cid = await client.put(files, { wrapWithDirectory: true, name: `profile-${payload.address}` });
   return { cid };
 }
 
-async function uploadToLighthouse(payload: ProfileInput) {
-  const apiKey = ensureLighthouseKey();
-  const json = buildProfileJson(payload);
-
-  // Use Node 18+ built-in FormData and Blob (from undici)
-  const form = new FormData();
-  // Match the Web3 layout's file naming for consistency:
-  const fileName = `profile-${payload.address}.json`;
-  form.append("file", new Blob([json], { type: "application/json" }), fileName);
-
-  const res = await fetch("https://upload.lighthouse.storage/api/v0/add", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}` },
-    body: form,
-  });
-
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`Lighthouse upload failed: ${text}`);
-  }
-
-  // { data: { Name, Hash: <CID>, Size } }
-  const out = (await res.json()) as
-    | { data?: { Name?: string; Hash?: string; Size?: string } }
-    | { Name?: string; Hash?: string; Size?: string };
-
-  const hash =
-    ("data" in out ? out.data?.Hash : undefined) ??
-    ("Hash" in out ? out.Hash : undefined);
-
-  if (!hash) {
-    throw new Error("Lighthouse upload did not return a CID");
-  }
-
-  return { cid: hash };
-}
-
-function providerFromUrl(request: Request): Provider {
-  const { searchParams } = new URL(request.url);
-  const p = (searchParams.get("provider") || "web3").toLowerCase();
-  return p === "lighthouse" ? "lighthouse" : "web3";
-}
-
-export async function POST(request: Request) {
+/** ------------------ Request Handlers ------------------ **/
+export async function POST(req: Request) {
   try {
-    let provider = providerFromUrl(request);
-    const payload = (await request.json()) as ProfileInput;
+    const url = new URL(req.url);
+    const provider = getProviderFromQueryOrEnv(url);
+    const payload = (await req.json()) as ProfileInput;
 
-    if (!payload?.address) {
-      return new Response("Wallet address is required", { status: 400 });
+    // Basic input validation
+    if (!payload?.address) return jsonError("Missing address", 422);
+    if (!payload?.name) return jsonError("Missing name", 422);
+
+    // Image validation (if present)
+    if (payload.image?.dataUrl) {
+      const { base64, mime } = parseDataUrl(payload.image.dataUrl);
+      const approxBytes = Math.floor((base64.length * 3) / 4);
+      const maxBytes = 2 * 1024 * 1024; // 2MB
+      if (approxBytes > maxBytes) return jsonError("Image too large (max 2MB)", 413);
+      const okType = /^(image\/png|image\/jpeg|image\/jpg|image\/webp)$/i.test(payload.image.mimeType || mime || "");
+      if (!okType) return jsonError("Unsupported image type. Use PNG, JPG, or WEBP.", 415);
     }
 
-    // If provider wasn't explicitly chosen and web3.storage token is missing,
-    // but a Lighthouse key exists, fall back automatically to Lighthouse.
-    if (provider === "web3" && !process.env.WEB3_STORAGE_TOKEN) {
-      if (process.env.LIGHTHOUSE_API_KEY) {
-        provider = "lighthouse";
-      }
-    }
-
-    let cid: string | undefined;
     if (provider === "lighthouse") {
-      ({ cid } = await uploadToLighthouse(payload));
-    } else if (provider === "web3") {
-      ({ cid } = await uploadToWeb3Storage(payload));
+      let imageCid: string | undefined;
+      if (payload.image?.dataUrl) {
+        imageCid = await uploadImageToLighthouse(payload.image);
+      }
+      const json = buildProfileJson(payload, imageCid);
+      const { address } = payload;
+      const cid = await uploadJsonToLighthouse(json, address);
+      return NextResponse.json({ cid, provider: "lighthouse" });
     }
 
-    if (!cid) {
-      throw new Error(MISSING_ANY_PROVIDER);
-    }
-
-    return Response.json({ cid, provider });
-  } catch (error) {
-    console.error("Failed to store profile", error);
-    const message =
-      error instanceof Error ? error.message : "Unable to store profile";
-    return new Response(JSON.stringify({ error: message }), { status: 500 });
+    // provider === "web3"
+    const { cid } = await uploadToWeb3Storage(payload);
+    return NextResponse.json({ cid, provider: "web3" });
+  } catch (err: any) {
+    return jsonError(err?.message || "Unexpected error", 500);
   }
 }
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const provider = providerFromUrl(request);
-
-  const cid = searchParams.get("cid");
-  const address = searchParams.get("address");
-  const filenameParam = searchParams.get("filename"); // optional override for lighthouse
-
-  if (!cid) {
-    return new Response("cid query param is required", { status: 400 });
-  }
-
+export async function GET(req: Request) {
   try {
-    if (provider === "web3") {
-      if (!address) {
-        return new Response("address query param is required for web3", {
-          status: 400,
-        });
-      }
+    const url = new URL(req.url);
+    const provider = getProviderFromQueryOrEnv(url);
+    const cid = url.searchParams.get("cid");
+    const address = url.searchParams.get("address");
 
-      const profileUrl = `https://w3s.link/ipfs/${cid}/profile-${address}.json`;
-      const response = await fetch(profileUrl, { cache: "no-store" });
+    if (!cid && !address) return jsonError("Provide ?cid=… or ?address=…", 422);
 
-      if (!response.ok) {
-        return new Response("Profile not found", { status: 404 });
-      }
+    // Gateways and base candidates
+    const gateways = provider === "lighthouse" ? LIGHTHOUSE_GATEWAYS : W3S_GATEWAYS;
+    const baseCandidates = gateways.map((g) => cid ? `${g}/${cid}` : `${g}`);
 
-      const profile = await response.json();
-      const imageUrl = profile.imageFileName
-        ? `https://w3s.link/ipfs/${cid}/${profile.imageFileName}`
-        : null;
+    // Try to fetch profile JSON
+    const nameCandidates: string[] = [];
+    if (cid && address) nameCandidates.push(`profile-${address}.json`);
+    if (address) nameCandidates.push(`profile-${address}.json`);
+    nameCandidates.push("profile.json");
 
-      return Response.json({ profile, cid, imageUrl, provider: "web3" });
-    } else {
-      // lighthouse
-      // Default to the same naming convention. Allow override via ?filename=
-      const filename =
-        filenameParam || (address ? `profile-${address}.json` : "profile.json");
+    let profile: ProfileJson | null = null;
+    let jsonBaseUsed: string | null = null;
 
-      // Lighthouse gateway
-      const gateways = [
-        "https://gateway.lighthouse.storage/ipfs",
-        "https://cloudflare-ipfs.com/ipfs",
-        "https://ipfs.io/ipfs",
-      ];
-
-      const baseCandidates = gateways.map((host) => `${host}/${cid}`);
-      const candidateUrls = filename
-        ? baseCandidates.flatMap((base) => [`${base}/${filename}`, base])
-        : baseCandidates;
-
-      let profileResponse: Response | null = null;
-      for (const url of candidateUrls) {
-        const res = await fetch(url, { cache: "no-store" });
-        if (res.ok) {
-          profileResponse = res;
-          break;
-        }
-      }
-
-      if (!profileResponse) {
-        return new Response("Profile not found", { status: 404 });
-      }
-
-      const profile = await profileResponse.json();
-
-      const imageUrl = profile?.imageFileName
-        ? `${baseCandidates[0]}/${profile.imageFileName}`
-        : null;
-
-      return Response.json({ profile, cid, imageUrl: imageUrl ?? null, provider: "lighthouse" });
+    // Try CID + fileName first; then raw CID (if it is the JSON file); then last resort: gateway guessing.
+    const tryUrls: string[] = [];
+    for (const base of baseCandidates) {
+      for (const fn of nameCandidates) tryUrls.push(`${base}/${fn}`);
+      // bare CID (in case JSON CID directly passed)
+      if (cid) tryUrls.push(base);
     }
-  } catch (error) {
-    console.error("Failed to read profile", error);
-    const message =
-      error instanceof Error ? error.message : "Unable to read profile";
-    return new Response(JSON.stringify({ error: message }), { status: 500 });
+
+    for (const u of tryUrls) {
+      try {
+        const r = await fetch(u, { cache: "no-store" });
+        if (r.ok) {
+          const txt = await r.text();
+          // quick sanity check
+          if (txt.trim().startsWith("{")) {
+            profile = JSON.parse(txt) as ProfileJson;
+            const lastSlash = u.lastIndexOf("/");
+            jsonBaseUsed = lastSlash > "https://".length ? u.slice(0, lastSlash) : u;
+            break;
+          }
+        }
+      } catch { /* ignore */ }
+    }
+
+    if (!profile) return jsonError("Profile JSON not found on gateways", 404);
+
+    // Build image URL preference: imageCid (Lighthouse) else imageFileName (Web3.Storage dir)
+    let imageUrl: string | null = null;
+    if (profile.imageCid) {
+      imageUrl = `${gateways[0]}/${profile.imageCid}`;
+    } else if (profile.imageFileName && jsonBaseUsed) {
+      imageUrl = `${jsonBaseUsed}/${profile.imageFileName}`;
+    }
+
+    return NextResponse.json({ profile, imageUrl });
+  } catch (err: any) {
+    return jsonError(err?.message || "Unexpected error", 500);
   }
 }
