@@ -12,6 +12,7 @@ import { WagmiProvider } from "wagmi";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { wagmiConfig, projectId, chains } from "../lib/wagmi";
 import { createWeb3Modal } from "@web3modal/wagmi/react";
+import ProfileGateProvider from "../components/ProfileGateProvider";
 
 const queryClient = new QueryClient();
 let modalClient: ReturnType<typeof createWeb3Modal> | undefined;
@@ -97,7 +98,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     <ThemeContext.Provider value={themeValue}>
       <Web3ModalReadyContext.Provider value={isWeb3ModalReady}>
         <WagmiProvider config={wagmiConfig}>
-          <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+          <QueryClientProvider client={queryClient}>
+            <ProfileGateProvider>{children}</ProfileGateProvider>
+          </QueryClientProvider>
         </WagmiProvider>
       </Web3ModalReadyContext.Provider>
     </ThemeContext.Provider>

@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
 import Avatar from "boring-avatars";
+import { useRouter } from "next/navigation";
 import { useAccount, useDisconnect } from "wagmi";
 import { useWeb3Modal } from "@web3modal/wagmi/react";
 import { useWeb3ModalReady, useTheme } from "../app/AppProviders";
+import { useProfileGateContext } from "./ProfileGateProvider";
 
 type ConnectWalletProps = {
   connectLabel?: string;
@@ -37,6 +38,8 @@ export default function ConnectWallet({
   const wrapperClass = className ? `relative ${className}` : "relative";
   const { theme } = useTheme();
   const isLightTheme = theme === "light";
+  const router = useRouter();
+  const profileGate = useProfileGateContext();
   let web3Modal: ReturnType<typeof useWeb3Modal> | undefined;
   try {
     web3Modal = useWeb3Modal();
@@ -159,19 +162,30 @@ export default function ConnectWallet({
           }`}
         >
           {shouldShowProfileLink ? (
-            <Link
-              href="/profile"
+            <button
+              type="button"
               role="menuitem"
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition ${
+              onClick={() => {
+                setMenuOpen(false);
+                if (profileGate.loading) {
+                  return;
+                }
+                if (profileGate.profileRoute) {
+                  router.replace(profileGate.profileRoute);
+                } else {
+                  profileGate.open();
+                }
+              }}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition ${
                 isLightTheme
-                  ? "text-neutral-800 hover:bg-black/5"
-                  : "text-neutral-200 hover:bg-white/5"
+                  ? "text-neutral-800 hover:bg-black/5 disabled:text-neutral-400"
+                  : "text-neutral-200 hover:bg-white/5 disabled:text-neutral-500"
               }`}
-              onClick={() => setMenuOpen(false)}
+              disabled={profileGate.loading}
             >
               <Avatar size={20} name={address ?? "mintaro-profile"} variant="beam" colors={avatarPalette} />
-              <span>Profile</span>
-            </Link>
+              <span>{profileGate.profileRoute ? "Profile" : "Create profile"}</span>
+            </button>
           ) : null}
           <div
             className={`${shouldShowProfileLink ? "mt-2" : ""} select-text rounded-lg border px-3 py-2 text-xs font-semibold tracking-wide ${

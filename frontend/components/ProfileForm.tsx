@@ -1,27 +1,21 @@
-﻿"use client";
+"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useAccount } from "wagmi";
-import Navbar from "../../components/Navbar";
-import { useWeb3ModalReady } from "../AppProviders";
-import {
-  fetchProfileFromCid,
-  persistProfileCid,
-  readStoredCid,
-  type ProfileFetchResponse,
-  type StorageProvider,
-} from "../../lib/profileClient";
+import { useRouter } from "next/navigation";
+import type { MintaroProfile } from "../lib/profileClient";
+import { resolveRouteForRole } from "../lib/profileRoutes";
+import { saveProfileForAddress, type ProfileDraft } from "../lib/profileService";
 
-interface ProfileFormState {
+type ProfileFormState = {
   name: string;
   bio: string;
   role: "client" | "freelancer";
   skillsText: string;
   requirementsText: string;
   website: string;
-}
+};
 
 const emptyState: ProfileFormState = {
   name: "",
@@ -32,6 +26,26 @@ const emptyState: ProfileFormState = {
   website: "",
 };
 
+export const PROFILE_FORM_TITLE_ID = "profile-form-title";
+export const PROFILE_FORM_DESCRIPTION_ID = "profile-form-description";
+
+type ProfileFormProps = {
+  address: string;
+  initialProfile?: MintaroProfile | null;
+  initialCid?: string | null;
+  initialImageUrl?: string | null;
+  loadingProfile?: boolean;
+  onSavingChange?: (saving: boolean) => void;
+  onSuccess?: (result: { profile: MintaroProfile; cid: string }) => void;
+};
+
+function asCommaList(values: string[] | undefined | null): string {
+  if (!values || values.length === 0) {
+    return "";
+  }
+  return values.join(", ");
+}
+
 function splitLines(value: string) {
   return value
     .split(",")
@@ -39,68 +53,74 @@ function splitLines(value: string) {
     .filter(Boolean);
 }
 
-export default function ProfilePage() {
-  const { address, isConnected } = useAccount();
-  const isWeb3ModalReady = useWeb3ModalReady();
-  const [form, setForm] = useState<ProfileFormState>(emptyState);
+export default function ProfileForm({
+  address,
+  initialProfile,
+  initialCid,
+  initialImageUrl,
+  loadingProfile = false,
+  onSavingChange,
+  onSuccess,
+}: ProfileFormProps) {
+  const router = useRouter();
+  const [form, setForm] = useState<ProfileFormState>(() => {
+    if (!initialProfile) {
+      return emptyState;
+    }
+    return {
+      name: initialProfile.name ?? "",
+      bio: initialProfile.bio ?? "",
+      role: initialProfile.role ?? "freelancer",
+      skillsText: asCommaList(initialProfile.skills),
+      requirementsText: asCommaList(initialProfile.requirements),
+      website: initialProfile.website ?? "",
+    };
+  });
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cid, setCid] = useState<string | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [cid, setCid] = useState<string | null>(initialCid ?? null);
+  const [imagePreview, setImagePreview] = useState<string | null>(initialImageUrl ?? null);
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [loadingExisting, setLoadingExisting] = useState(false);
 
   useEffect(() => {
-    if (!address || !isConnected) {
-      setForm(emptyState);
-      setCid(null);
-      setImagePreview(null);
-      return;
-    }
-
-    const storedRef = readStoredCid(address);
-    const storedCid = storedRef?.cid;
-    const storedProvider = storedRef?.provider;
-
-    if (!storedCid) {
-      setForm((current) => ({ ...emptyState, role: current.role }));
-      setCid(null);
-      setImagePreview(null);
-      return;
-    }
-
-    setLoadingExisting(true);
-    fetchProfileFromCid(address, storedCid, storedProvider)
-      .then((data: ProfileFetchResponse) => {
-        setCid(data.cid);
-        persistProfileCid(address, data.cid, data.provider);
-        setForm({
-          name: data.profile.name ?? "",
-          bio: data.profile.bio ?? "",
-          role: data.profile.role ?? "freelancer",
-          skillsText: data.profile.skills?.join(", ") ?? "",
-          requirementsText: data.profile.requirements?.join(", ") ?? "",
-          website: data.profile.website ?? "",
-        });
-        setImagePreview(data.imageUrl);
-      })
-      .catch(() => {
-        setStatusMessage(null);
-      })
-      .finally(() => {
-        setLoadingExisting(false);
-      });
-  }, [address, isConnected]);
+    setForm((prev) => {
+      if (!initialProfile) {
+        return {
+          ...emptyState,
+          role: prev.role ?? "freelancer",
+        };
+      }
+      return {
+        name: initialProfile.name ?? "",
+        bio: initialProfile.bio ?? "",
+        role: initialProfile.role ?? "freelancer",
+        skillsText: asCommaList(initialProfile.skills),
+        requirementsText: asCommaList(initialProfile.requirements),
+        website: initialProfile.website ?? "",
+      };
+    });
+    setCid(initialCid ?? null);
+    setImagePreview(initialImageUrl ?? null);
+    setImageFile(null);
+  }, [initialProfile, initialCid, initialImageUrl]);
 
   useEffect(() => {
     setError(null);
     setStatusMessage(null);
-  }, [form.name, form.bio, form.role, form.skillsText, form.requirementsText, form.website]);
+  }, [form.name, form.bio, form.role, form.skillsText, form.requirementsText, form.website, imageFile]);
 
-  const handleInput = (key: keyof ProfileFormState) =>
+  useEffect(() => {
+    if (onSavingChange) {
+      onSavingChange(saving);
+    }
+  }, [saving, onSavingChange]);
+
+  const handleInput =
+    (key: keyof ProfileFormState) =>
     (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setForm((prev) => ({ ...prev, [key]: event.target.value }));
+      const { value } = event.target;
+      setForm((prev) => ({ ...prev, [key]: value }));
     };
 
   const handleRoleChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
@@ -109,7 +129,7 @@ export default function ProfilePage() {
   };
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const file = event.target.files?.[0] ?? null;
     if (!file) {
       setImageFile(null);
       setImagePreview(null);
@@ -128,58 +148,59 @@ export default function ProfilePage() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     if (!address) {
       setError("Connect your wallet to save a profile.");
       return;
     }
+
+    const trimmedWebsite = form.website.trim();
+    const draft: ProfileDraft = {
+      role: form.role,
+      name: form.name.trim(),
+      bio: form.bio.trim(),
+      skills: splitLines(form.skillsText),
+      requirements: splitLines(form.requirementsText),
+      website: trimmedWebsite || undefined,
+      image:
+        imagePreview && imageFile
+          ? {
+              dataUrl: imagePreview,
+              fileName: imageFile.name ?? `profile-${address}.png`,
+              mimeType: imageFile.type ?? "image/png",
+            }
+          : null,
+    };
 
     try {
       setSaving(true);
       setError(null);
       setStatusMessage("Saving profile to Filecoin...");
 
-      const imageDataUrl = imagePreview && imageFile ? imagePreview : null;
+      const { profile, cid: storedCid, provider } = await saveProfileForAddress(address, draft);
+      setCid(storedCid);
+      setStatusMessage("Profile saved and pinned to Filecoin");
 
-      const payload = {
-        address,
-        role: form.role,
-        name: form.name.trim(),
-        bio: form.bio.trim(),
-        skills: splitLines(form.skillsText),
-        requirements: splitLines(form.requirementsText),
-        website: form.website.trim(),
-        image: imageDataUrl
-          ? {
-              dataUrl: imageDataUrl,
-              fileName: imageFile?.name ?? `profile-${address}.png`,
-              mimeType: imageFile?.type ?? "image/png",
-            }
-          : undefined,
-      };
-
-      const response = await fetch("/api/profile", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
+      // Ensure local state mirrors what was persisted.
+      setForm({
+        name: profile.name ?? "",
+        bio: profile.bio ?? "",
+        role: profile.role ?? "freelancer",
+        skillsText: asCommaList(profile.skills),
+        requirementsText: asCommaList(profile.requirements),
+        website: profile.website ?? "",
       });
 
-      if (!response.ok) {
-        const message = await response.text();
-        throw new Error(message || "Failed to store profile");
+      if (provider && process.env.NODE_ENV !== "production") {
+        console.debug(`Profile stored via ${provider}`, storedCid);
       }
-
-      const { cid: newCid, provider: usedProvider } = (await response.json()) as {
-        cid: string;
-        provider?: StorageProvider;
-      };
-      setCid(newCid);
-      persistProfileCid(address, newCid, usedProvider);
-      setStatusMessage("Profile saved and pinned to Filecoin");
+      if (onSuccess) {
+        onSuccess({ profile, cid: storedCid });
+      }
+      const destination = resolveRouteForRole(profile.role);
+      router.replace(destination);
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Unable to save profile";
+      const message = err instanceof Error ? err.message : "Unable to save profile";
       setError(message);
       setStatusMessage(null);
     } finally {
@@ -187,59 +208,36 @@ export default function ProfilePage() {
     }
   };
 
-  if (!isWeb3ModalReady) {
-    return (
-      <div className="min-h-dvh bg-neutral-950 text-neutral-100">
-        <Navbar />
-        <main className="mx-auto flex min-h-dvh max-w-5xl items-center justify-center px-4 py-12 text-neutral-400">
-          Preparing wallet connection...
-        </main>
-      </div>
-    );
-  }
-
-  if (!isConnected || !address) {
-    return (
-      <div className="min-h-dvh bg-neutral-950 text-neutral-100">
-        <Navbar />
-        <main className="mx-auto flex min-h-dvh max-w-3xl flex-col items-center justify-center gap-4 px-4 text-center text-neutral-300">
-          <h1 className="text-3xl font-semibold text-neutral-100">Create your Mintaro profile</h1>
-          <p className="max-w-xl text-sm text-neutral-400">
-            Connect your wallet to start building a profile for the Mintaro marketplace. Your details are stored on Filecoin so you can carry them across clients and gigs.
-          </p>
-          <Link
-            href="/"
-            className="rounded-xl border border-neutral-700 px-4 py-2 text-sm text-neutral-200 transition hover:border-neutral-500"
-          >
-            Go back and connect wallet
-          </Link>
-        </main>
-      </div>
-    );
-  }
+  const previewSkills = useMemo(() => splitLines(form.skillsText), [form.skillsText]);
+  const previewRequirements = useMemo(
+    () => splitLines(form.requirementsText),
+    [form.requirementsText]
+  );
 
   return (
-    <div className="min-h-dvh bg-neutral-950 text-neutral-100">
-      <Navbar />
-      <main className="mx-auto min-h-dvh max-w-5xl px-4 py-12 text-neutral-100">
-      <header className="mb-10 space-y-3">
-        <h1 className="text-3xl font-semibold">Profile</h1>
-        <p className="max-w-2xl text-sm text-neutral-400">
-          Share who you are, what you work on, and what you need. We store this metadata on Filecoin via web3.storage so it remains portable and verifiable.
+    <div className="flex h-full flex-col">
+      <header className="mb-6 space-y-3">
+        <h1 id={PROFILE_FORM_TITLE_ID} className="text-2xl font-semibold text-neutral-100">
+          Complete your Mintaro profile
+        </h1>
+        <p id={PROFILE_FORM_DESCRIPTION_ID} className="text-sm text-neutral-400">
+          Share who you are, what you work on, and what you need. Your details are stored on Filecoin
+          via Lighthouse or Web3.Storage so they stay portable across the marketplace.
         </p>
         {cid ? (
-          <div className="text-xs text-emerald-400">
-            Stored at CID: {cid}
-          </div>
+          <p className="text-xs text-emerald-400">Stored at CID: {cid}</p>
         ) : null}
       </header>
 
-      <section className="grid gap-10 lg:grid-cols-[2fr_1.2fr]">
-        <form onSubmit={handleSubmit} className="space-y-5">
+      <form
+        onSubmit={handleSubmit}
+        aria-labelledby={PROFILE_FORM_TITLE_ID}
+        aria-describedby={PROFILE_FORM_DESCRIPTION_ID}
+        className="grid flex-1 gap-8 overflow-y-auto lg:grid-cols-[2fr_1.2fr]"
+      >
+        <section className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-neutral-300">
-              Display name
-            </label>
+            <label className="block text-sm font-medium text-neutral-300">Display name</label>
             <input
               value={form.name}
               onChange={handleInput("name")}
@@ -250,9 +248,7 @@ export default function ProfilePage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-300">
-              Bio
-            </label>
+            <label className="block text-sm font-medium text-neutral-300">Bio</label>
             <textarea
               value={form.bio}
               onChange={handleInput("bio")}
@@ -265,9 +261,7 @@ export default function ProfilePage() {
 
           <div className="grid gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-neutral-300">
-                Marketplace role
-              </label>
+              <label className="block text-sm font-medium text-neutral-300">Marketplace role</label>
               <select
                 value={form.role}
                 onChange={handleRoleChange}
@@ -299,13 +293,13 @@ export default function ProfilePage() {
                 value={form.skillsText}
                 onChange={handleInput("skillsText")}
                 rows={3}
-                placeholder="Smart contracts, audits, UI/UX"
+                placeholder="Smart contracts, UI systems, security reviews"
                 className="mt-2 w-full rounded-xl border border-neutral-800 bg-neutral-900 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
               />
             </div>
             <div>
               <label className="block text-sm font-medium text-neutral-300">
-                Requirements / offers (comma separated)
+                What are you looking for? (comma separated)
               </label>
               <textarea
                 value={form.requirementsText}
@@ -337,15 +331,15 @@ export default function ProfilePage() {
             >
               {saving ? "Saving..." : "Save profile"}
             </button>
-            {loadingExisting ? (
-              <span className="text-xs text-neutral-500">Loading stored data…</span>
+            {loadingProfile ? (
+              <span className="text-xs text-neutral-500">Loading stored data.</span>
             ) : null}
             {statusMessage ? (
               <span className="text-xs text-emerald-400">{statusMessage}</span>
             ) : null}
             {error ? <span className="text-xs text-red-400">{error}</span> : null}
           </div>
-        </form>
+        </section>
 
         <aside className="space-y-4 rounded-2xl border border-neutral-800 bg-neutral-900/60 p-6">
           <h2 className="text-lg font-semibold text-neutral-200">Preview</h2>
@@ -355,12 +349,7 @@ export default function ProfilePage() {
           <div className="flex flex-col items-center gap-4 text-center">
             <div className="relative h-28 w-28 overflow-hidden rounded-full border border-neutral-800 bg-neutral-800">
               {imagePreview ? (
-                <Image
-                  src={imagePreview}
-                  alt="Profile preview"
-                  fill
-                  className="object-cover"
-                />
+                <Image src={imagePreview} alt="Profile preview" fill className="object-cover" />
               ) : (
                 <span className="flex h-full w-full items-center justify-center text-sm text-neutral-500">
                   No image
@@ -379,13 +368,13 @@ export default function ProfilePage() {
               </p>
             </div>
             <div className="w-full space-y-3 text-left text-sm">
-              {form.skillsText ? (
+              {previewSkills.length > 0 ? (
                 <div>
                   <h4 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
                     Skills
                   </h4>
                   <ul className="mt-1 flex flex-wrap gap-2">
-                    {splitLines(form.skillsText).map((skill) => (
+                    {previewSkills.map((skill) => (
                       <li
                         key={skill}
                         className="rounded-full border border-neutral-800 px-3 py-1 text-xs text-neutral-300"
@@ -397,13 +386,13 @@ export default function ProfilePage() {
                 </div>
               ) : null}
 
-              {form.requirementsText ? (
+              {previewRequirements.length > 0 ? (
                 <div>
                   <h4 className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
                     {form.role === "client" ? "Project needs" : "Offers"}
                   </h4>
                   <ul className="mt-1 flex flex-wrap gap-2">
-                    {splitLines(form.requirementsText).map((item) => (
+                    {previewRequirements.map((item) => (
                       <li
                         key={item}
                         className="rounded-full border border-neutral-800 px-3 py-1 text-xs text-neutral-300"
@@ -422,14 +411,13 @@ export default function ProfilePage() {
                   rel="noreferrer"
                   className="inline-flex items-center gap-2 text-xs text-emerald-400 hover:text-emerald-300"
                 >
-                  Visit website ?
+                  Visit website
                 </Link>
               ) : null}
             </div>
           </div>
         </aside>
-      </section>
-    </main>
-  </div>
+      </form>
+    </div>
   );
 }
